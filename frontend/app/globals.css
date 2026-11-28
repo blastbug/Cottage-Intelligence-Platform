@@ -1,0 +1,237 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------ design tokens
+   Colours sampled from the approved mockup: deep navy page (#011220), navy glass
+   cards (#0b1f30, border #1a3045), green accent, amber/slate secondary states. */
+:root {
+  color-scheme: dark;
+  --bg: #011220;
+  --bg-2: #04172a;
+  --surface: #0b1f30;
+  --surface-2: #10283d;
+  --surface-3: #16324a;
+  --border: rgba(112, 160, 208, 0.17);
+  --border-strong: rgba(132, 178, 222, 0.27);
+  --ink: #f4f8fb;
+  --ink-2: #aab9ca;
+  --ink-3: #74889d;
+  --brand: #3ee08a;
+  --brand-2: #16a34a;
+  --brand-ink: #ffffff;
+  --brand-soft: rgba(46, 224, 124, 0.13);
+  --focus: #4ade80;
+
+  --grid: rgba(150, 185, 220, 0.09);
+  --axis: rgba(150, 185, 220, 0.2);
+  --muted-mark: #34506b;
+
+  --ours: #2ee07c;
+  --series-1: #1fb85a;
+  --series-2: #338ced;
+  --series-3: #e76624;
+  --series-4: #9887ef;
+  --series-5: #d28e05;
+  --series-6: #e24d8b;
+  --series-7: #00a3c4;
+  --series-8: #eb6263;
+
+  --good: #34d77b;
+  --good-ink: #6ef0a4;
+  --warning: #f5b014;
+  --warning-ink: #ffd978;
+  --serious: #f18a59;
+  --critical: #f25555;
+  --critical-ink: #ff9b9b;
+  --info: #5a9fe0;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-brand: var(--brand);
+  --color-brand-2: var(--brand-2);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-good: var(--good);
+  --color-good-ink: var(--good-ink);
+  --color-warning: var(--warning);
+  --color-warning-ink: var(--warning-ink);
+  --color-serious: var(--serious);
+  --color-critical: var(--critical);
+  --color-critical-ink: var(--critical-ink);
+  --color-info: var(--info);
+  --font-sans: var(--font-open), "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+body {
+  background: linear-gradient(180deg, #021524 0%, #011220 45%, #04172a 100%);
+  background-attachment: fixed;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: rgba(46, 224, 124, 0.35);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(132, 178, 222, 0.22) transparent;
+}
+
+/* Custom component classes live in the components layer so Tailwind utilities on the same
+   element (absolute, p-0, bg-*, rounded-*) always win over them. */
+@layer components {
+  /* ------------------------------------------------------------------ surfaces */
+
+  /* Navy glass card */
+  .panel {
+    position: relative;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(16, 39, 61, 0.8) 0%, rgba(9, 28, 46, 0.82) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.045),
+      0 14px 34px -22px rgba(0, 0, 0, 0.95);
+    backdrop-filter: blur(8px);
+  }
+
+  /* Green-tinted highlight card */
+  .panel-highlight {
+    border-color: rgba(70, 230, 140, 0.5);
+    background: linear-gradient(135deg, rgba(20, 96, 70, 0.72) 0%, rgba(13, 52, 58, 0.78) 55%, rgba(12, 42, 54, 0.8) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 0 0 1px rgba(70, 230, 140, 0.1),
+      0 0 26px -8px rgba(46, 224, 124, 0.45);
+  }
+
+  /* KPI glass sitting on top of the hero photo */
+  .glass {
+    border-radius: 14px;
+    border: 1px solid rgba(150, 180, 220, 0.24);
+    background: linear-gradient(180deg, rgba(46, 66, 102, 0.66) 0%, rgba(30, 46, 78, 0.72) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      0 16px 36px -20px rgba(0, 0, 0, 0.9);
+    backdrop-filter: blur(12px) saturate(1.1);
+  }
+
+  .glass-highlight {
+    border-color: rgba(80, 235, 150, 0.6);
+    background: linear-gradient(135deg, rgba(36, 104, 84, 0.72) 0%, rgba(36, 66, 74, 0.72) 55%, rgba(34, 56, 70, 0.75) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      0 0 0 1px rgba(80, 235, 150, 0.12),
+      0 0 30px -6px rgba(46, 224, 124, 0.5);
+  }
+
+  /* Small dark-glass controls on the hero (date range, bell) */
+  .glass-control {
+    border: 1px solid rgba(160, 190, 225, 0.3);
+    background: rgba(8, 22, 38, 0.62);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    backdrop-filter: blur(10px);
+  }
+
+  /* Sidebar: supplied forest image under a navy wash (matches the mockup's #071623 → #071d34) */
+  .sidebar {
+    background-color: #071623;
+    border-right: 1px solid rgba(112, 160, 208, 0.12);
+  }
+
+  .nav-active {
+    background: linear-gradient(90deg, rgba(40, 176, 108, 0.6) 0%, rgba(14, 116, 76, 0.52) 100%);
+    box-shadow:
+      inset 0 0 0 1px rgba(96, 240, 156, 0.8),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      0 0 18px -3px rgba(46, 224, 124, 0.55);
+  }
+
+  .btn-primary {
+    background: linear-gradient(180deg, #1ba65c 0%, #11804a 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      0 0 0 1px rgba(96, 240, 156, 0.45),
+      0 6px 18px -8px rgba(46, 224, 124, 0.6);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #1fb565 0%, #138a50 100%);
+  }
+
+  /* Recharts tooltip shell */
+  .viz-tooltip {
+    background: rgba(6, 20, 36, 0.96);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 12px;
+    color: var(--ink);
+    box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.8);
+  }
+
+  .line-clamp-1 {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .line-clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* Glow for sparklines and chart strokes */
+  .glow-line {
+    filter: drop-shadow(0 0 5px var(--glow, rgba(46, 224, 124, 0.7)));
+  }
+
+  .dot-live {
+    animation: pulse-dot 2s ease-in-out infinite;
+  }
+
+  .dot-glow {
+    box-shadow: 0 0 8px rgba(62, 224, 138, 0.85);
+  }
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(62, 224, 138, 0.6), 0 0 8px rgba(62, 224, 138, 0.8);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(62, 224, 138, 0), 0 0 8px rgba(62, 224, 138, 0.8);
+  }
+}
+
+select option {
+  background: #0b1f30;
+  color: var(--ink);
+}
