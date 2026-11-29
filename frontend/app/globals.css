@@ -69,6 +69,10 @@
   --color-critical-ink: var(--critical-ink);
   --color-info: var(--info);
   --font-sans: var(--font-open), "Segoe UI", system-ui, -apple-system, sans-serif;
+  /* Desktop renders at 90% (--app-zoom below), so the wide breakpoints are 90% of Tailwind's defaults
+     (1280 -> 1152px, 1536 -> 1382px): each layout switches at the same content width as at browser zoom 90%. */
+  --breakpoint-xl: 72rem;
+  --breakpoint-2xl: 86.4rem;
 }
 
 html,
@@ -81,6 +85,21 @@ body {
 body {
   background: linear-gradient(180deg, #021524 0%, #011220 45%, #04172a 100%);
   background-attachment: fixed;
+}
+
+/* On desktop the UI renders at 90%: the scale it was designed and reviewed at. Building it in
+   means every visitor sees the same layout at their browser's default 100% zoom.
+   `zoom` also scales viewport units, so full-height elements divide by --app-zoom. */
+:root {
+  --app-zoom: 1;
+}
+@media (min-width: 1024px) {
+  :root {
+    --app-zoom: 0.9;
+  }
+  html {
+    zoom: var(--app-zoom);
+  }
 }
 
 .tnum {

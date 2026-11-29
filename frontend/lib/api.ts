@@ -1,4 +1,5 @@
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+// Empty = same origin: the Next.js server proxies /api/* to the backend (see next.config.ts).
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -15,7 +16,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       cache: "no-store",
     });
   } catch {
-    throw new ApiError(0, `Cannot reach the API at ${API_URL}. Is the backend running?`);
+    throw new ApiError(0, "Cannot reach the dashboard server. Check your connection.");
   }
   if (!res.ok) {
     let detail = res.statusText;
@@ -23,7 +24,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       const body = await res.json();
       detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail ?? body);
     } catch {
-      /* keep statusText */
+      // Not a FastAPI error body: the proxy could not reach the backend.
+      if (res.status >= 500) detail = "The API did not respond. Is the backend running on port 8000?";
     }
     throw new ApiError(res.status, detail);
   }

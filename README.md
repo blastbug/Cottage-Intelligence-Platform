@@ -67,7 +67,7 @@ Requirements: **Python 3.13** (FastAPI's dependencies don't yet run on 3.15 alph
 #    ANTHROPIC_API_KEY=sk-ant-...
 
 # 3. Dashboard (second terminal)
-.\start-frontend.ps1         # → http://localhost:3001
+.\start-frontend.ps1         # → http://localhost:3001  (optimized build; add -Dev for live reload while editing)
 ```
 
 Then open **New analysis**, paste 2–4 competitor URLs, pick a region and click **Run analysis**. A run with three competitors at 40 pages each takes about 3–8 minutes. Progress and logs stream live.

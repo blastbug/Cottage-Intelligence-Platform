@@ -95,10 +95,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="flex min-h-screen">
-      <aside className="sidebar sticky top-0 hidden h-screen w-[270px] shrink-0 overflow-hidden lg:block">
+    <div className="flex min-h-[calc(100vh/var(--app-zoom))]">
+      <aside className="sidebar sticky top-0 hidden h-[calc(100vh/var(--app-zoom))] w-[270px] shrink-0 overflow-hidden lg:block">
         {/* supplied forest image under a navy wash (mockup: #071623 top, muted mountains at the foot) */}
-        <Image src={sidebarImg} alt="" fill sizes="270px" placeholder="blur" className="object-cover object-bottom" aria-hidden />
+        <div className="absolute inset-0" aria-hidden>
+          <Image src={sidebarImg} alt="" fill sizes="270px" placeholder="blur" className="object-cover object-bottom" />
+        </div>
         <div className="absolute inset-0" style={{ background: "rgba(9, 24, 33, 0.7)" }} aria-hidden />
         <div className="absolute inset-x-0 top-0 h-1/2" style={{ background: "linear-gradient(180deg, rgba(7,22,35,0.55), rgba(7,22,35,0))" }} aria-hidden />
 
@@ -161,7 +163,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         )}
         {!!health.error && (
           <div className="relative z-30 border-b border-[rgba(242,85,85,0.3)] bg-[rgba(90,20,24,0.85)] px-6 py-2">
-            <Status kind="critical" label="Cannot reach the API at http://localhost:8000. Start the backend (start-backend.ps1)." />
+            <Status kind="critical" label="Cannot reach the API (backend on port 8000). Start it with start-backend.ps1." />
           </div>
         )}
         <main className="px-5 py-6">{children}</main>
