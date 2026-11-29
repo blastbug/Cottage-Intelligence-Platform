@@ -18,6 +18,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   } catch {
     throw new ApiError(0, "Cannot reach the dashboard server. Check your connection.");
   }
+  if (res.status === 401 && typeof window !== "undefined") {
+    // The session ended or the password changed (see proxy.ts): sign in again, then come back here.
+    window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+  }
   if (!res.ok) {
     let detail = res.statusText;
     try {

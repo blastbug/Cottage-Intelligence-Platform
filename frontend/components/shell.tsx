@@ -52,6 +52,13 @@ function isActive(pathname: string, item: NavItem) {
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  // The sign-in screen stands alone: no navigation, and no data requests before the visitor is signed in.
+  if (pathname === "/login") return <>{children}</>;
+  return <AppShell>{children}</AppShell>;
+}
+
+function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const health = useApi(() => api.health(), [], 10000);
   const h = health.data;
   const online = !!h && !health.error;

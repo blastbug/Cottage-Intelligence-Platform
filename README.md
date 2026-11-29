@@ -88,6 +88,17 @@ Tests (offline: mock websites, no keys needed):
 
 The sidebar shows which data sources are connected.
 
+### Sharing a public link
+
+The dashboard is open on your own machine. Before you expose it (a tunnel, a server), give it an access password:
+
+```powershell
+Copy-Item frontend\.env.example frontend\.env.local    # then set DASHBOARD_PASSWORD=... in it
+.\start-frontend.ps1                                   # restart the dashboard
+```
+
+Every page and every data request then needs the password, and it is asked on every visit: opening the link, opening a new tab or reloading the page all bring up the sign-in screen. Moving between screens after signing in does not ask again. A page left open stops working 12 hours after sign-in, and changing the password ends every open session. `frontend/.env.local` is ignored by git.
+
 ### Running cost (rough)
 
 One run with 3 competitors, 12 SERP checks and 5 AEO questions uses about 17 web searches plus 3 reasoning calls. On Claude Opus 5.5 that is typically well under US$1. DataForSEO charges fractions of a cent per SERP or keyword.
@@ -96,6 +107,7 @@ One run with 3 competitors, 12 SERP checks and 5 AEO questions uses about 17 web
 
 ```
 frontend/  Next.js App Router — dashboard, analysis form, live run view, report tabs
+  proxy.ts           optional password gate in front of every page and the /api/* proxy (lib/auth.ts, app/login)
 backend/
   app/crawler.py     polite async crawler + SEO signal extraction
   app/textmine.py    topic/location/page-type coverage (page templates, brand and model names filtered out), covering-page detection
