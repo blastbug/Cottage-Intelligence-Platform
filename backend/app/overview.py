@@ -123,6 +123,9 @@ def _competition_level(raw: float) -> str:
     return "Low" if raw >= 62 else "Medium" if raw >= 45 else "High"
 
 
+THEME_MIN_KEYWORDS = 3  # a share of one or two keywords is noise, e.g. "100%" from a single keyword
+
+
 def _themes(opps: list[tuple[Opportunity, Keyword]]) -> list[dict]:
     out = []
     for theme_id, label, pattern in THEMES:
@@ -132,7 +135,7 @@ def _themes(opps: list[tuple[Opportunity, Keyword]]) -> list[dict]:
             hit = (o.gap_type == "location_gap" or bool(places_in(kw))) if pattern is None else bool(pattern.search(kw))
             if hit:
                 members.append((o, k))
-        if not members:
+        if len(members) < THEME_MIN_KEYWORDS:
             continue
         uncovered = [m for m in members if m[0].gap_type in UNCOVERED]
         top = max(members, key=lambda m: m[0].score)

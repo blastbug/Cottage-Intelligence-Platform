@@ -193,23 +193,61 @@ def _guess_intent(k: str) -> str:
     return "commercial"
 
 
+HEURISTIC_TOPIC_LIMIT = 24
+HEURISTIC_LOCATION_LIMIT = 10  # with seeds and core terms this stays within the 45-keyword budget
+
+
+def _coverage_demand(sites: int, pages: int) -> int:
+    """Rule-based demand estimate (1-5) from how much competitors invest in a topic.
+
+    Without search-volume data, the number of competitors and pages devoted to a topic is the best
+    available signal. It is stored with demand_source="heuristic" and shown as an estimate.
+    """
+    if sites >= 2 and pages >= 8:
+        return 5
+    if (sites >= 2 and pages >= 4) or pages >= 8:
+        return 4
+    if sites >= 2 or pages >= 4:
+        return 3
+    return 2
+
+
 def _heuristic_keywords(run_id: int, analysis: dict, region_id: str, seeds: list[str]) -> list[dict]:
     region = get_region(region_id)
     out: list[dict] = []
     for s in seeds:
-        out.append({"keyword": s.lower(), "cluster": s.lower(), "source": "seed"})
-    for t in analysis["topics"]:
-        if t["gap"]:
-            out.append({"keyword": t["topic"], "cluster": t["topic"], "source": "competitor_topic"})
-    for loc in analysis["locations"]:
-        if loc["gap"] and (region.id == "ontario" or loc["region"] == region.id):
-            out.append({"keyword": f"prefab cottages {loc['place'].lower()}", "cluster": "location pages", "source": "location_gap"})
+        out.append({"keyword": s.lower(), "cluster": s.lower(), "source": "seed",
+                    "demand_estimate": 4, "rationale": "Topic supplied by the business"})
     for term in CORE_PRODUCT_TERMS:
-        out.append({"keyword": f"{term} ontario", "cluster": term, "source": "seed"})
-        out.append({"keyword": f"{term} cost ontario", "cluster": f"{term} pricing", "source": "seed"})
+        out.append({"keyword": f"{term} ontario", "cluster": term, "source": "seed",
+                    "demand_estimate": 4, "rationale": "Core product query"})
+        out.append({"keyword": f"{term} cost ontario", "cluster": f"{term} pricing", "source": "seed",
+                    "demand_estimate": 4, "rationale": "Core pricing query"})
+
+    # Topics where a competitor has more pages than we do: gaps first, then pages to strengthen.
+    behind = [t for t in analysis["topics"] if t["our_pages"] < max(t["competitor_pages"].values(), default=0)]
+    for t in behind[:HEURISTIC_TOPIC_LIMIT]:
+        sites, pages = t["competitor_domains"], t["total_competitor_pages"]
+        out.append({
+            "keyword": t["topic"], "cluster": t["topic"], "source": "competitor_topic",
+            "demand_estimate": _coverage_demand(sites, pages),
+            "rationale": f"{sites} competitor{'s feature' if sites != 1 else ' features'} this on {pages} pages; "
+                         + (f"{t['our_pages']} of our pages mention{'s' if t['our_pages'] == 1 else ''} it"
+                            if t["our_pages"] else "none of our pages features it"),
+        })
+
+    places = [loc for loc in analysis["locations"] if loc["gap"] and (region.id == "ontario" or loc["region"] == region.id)]
+    for loc in places[:HEURISTIC_LOCATION_LIMIT]:
+        dedicated = loc["competitor_dedicated"]
+        out.append({
+            "keyword": f"prefab cottages {loc['place'].lower()}", "cluster": "location pages", "source": "location_gap",
+            "demand_estimate": 4 if dedicated >= 2 else 3,
+            "rationale": (f"Competitors have {dedicated} dedicated page{'s' if dedicated != 1 else ''} for {loc['place']}"
+                          if dedicated else f"{loc['competitor_domains']} competitors mention {loc['place']}")
+                         + "; we have no dedicated page for it",
+        })
     for row in out:
-        row.update(intent=_guess_intent(row["keyword"]), demand_estimate=3, region=region_id,
-                   rationale="Derived from competitor coverage" if row["source"] != "seed" else "Core product query")
+        row.update(intent=_guess_intent(row["keyword"]), region=region_id)
     return out
 
 
@@ -459,6 +497,7 @@ def _opportunity_rows(db, run_id: int, limit: int) -> list[dict]:
             "cluster": k.cluster, "demand": k.volume if k.volume is not None else f"estimate {k.demand_estimate}/5",
             "our_position": o.our_position, "our_best_url": o.our_best_url,
             "competitors_covering": o.competitors_covering, "serp_top": serp_top.get(k.id, []),
+            "rationale": k.rationale,
             "evidence": o.evidence, "breakdown": {kk: v for kk, v in o.breakdown.items() if kk != "weights"},
         }
         for o, k in rows
@@ -471,10 +510,13 @@ def _rule_recommendations(opps: list[dict], analysis: dict) -> tuple[str, list[d
         place = (places_in(o["keyword"]) or [None])[0]
         page_type = "location" if place else ("pricing" if re.search(r"cost|price", o["keyword"]) else "guide" if o["intent"] == "informational" else "model")
         slug = "/" + re.sub(r"[^a-z0-9]+", "-", o["keyword"]).strip("-")
+        # Lead with where the keyword came from (competitor page counts), then the scoring evidence.
+        lead = o.get("rationale") or ""
+        evidence = [e for e in o["evidence"] if not (e.startswith("No page of ours") and "none of our pages" in lead)]
         recs.append({
             "kind": "improve_page" if o["gap_type"] in ("improve_page", "defend") else "new_page",
             "target_keyword": o["keyword"], "title": o["keyword"].title()[:60], "slug": slug, "page_type": page_type,
-            "region_id": o["region"], "secondary_keywords": [], "why": "; ".join(o["evidence"]),
+            "region_id": o["region"], "secondary_keywords": [], "why": "; ".join(([lead] if lead else []) + evidence),
             "outline": [], "competitors_to_beat": o["competitors_covering"], "aeo_notes": "",
             "priority": "high" if o["score"] >= 70 else "medium", "effort": "medium",
         })

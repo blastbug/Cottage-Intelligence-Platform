@@ -98,7 +98,7 @@ One run with 3 competitors, 12 SERP checks and 5 AEO questions uses about 17 web
 frontend/  Next.js App Router — dashboard, analysis form, live run view, report tabs
 backend/
   app/crawler.py     polite async crawler + SEO signal extraction
-  app/textmine.py    topic/location/page-type coverage, covering-page detection
+  app/textmine.py    topic/location/page-type coverage (page templates, brand and model names filtered out), covering-page detection
   app/serp.py        SERP providers (Claude web search, DataForSEO) + result classification
   app/ai.py          Claude API: structured outputs, web-search SERP capture, AEO answers
   app/scoring.py     opportunity model

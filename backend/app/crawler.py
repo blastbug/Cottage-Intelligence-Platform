@@ -18,7 +18,7 @@ from urllib.parse import urldefrag, urljoin, urlparse
 from urllib.robotparser import RobotFileParser
 
 import httpx
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, CData, NavigableString
 
 from .config import get_settings
 from .regions import places_in
@@ -67,10 +67,13 @@ class PageData:
     text: str = ""
     # Transient: text fragments in document order, used for cross-page boilerplate removal.
     segments: list[str] = field(default_factory=list, repr=False)
+    # Transient: for each fragment, whether it starts a new block (paragraph, heading, list item...).
+    breaks: list[bool] = field(default_factory=list, repr=False)
 
     def to_dict(self) -> dict:
         d = asdict(self)
         d.pop("segments", None)
+        d.pop("breaks", None)
         return d
 
 
@@ -154,6 +157,27 @@ def _schema_types(soup: BeautifulSoup) -> list[str]:
     return sorted(types)
 
 
+# Text inside one of these is its own run of words. Inline tags (b, a, span, em) are not listed,
+# so "our <b>bunkie</b> kits" stays one phrase while two list items or headings do not merge.
+BLOCK_TAGS = frozenset(
+    "address article aside blockquote button caption dd details dialog div dl dt fieldset figcaption figure "
+    "footer form h1 h2 h3 h4 h5 h6 header label legend li main nav ol option p pre section select summary "
+    "table tbody td tfoot th thead tr ul".split()
+)
+
+
+def _block_text(segments: list[str], breaks: list[bool]) -> str:
+    """Join text fragments: a line break where a new block starts, a space inside a block."""
+    if len(breaks) != len(segments):
+        return " ".join(segments)
+    out: list[str] = []
+    for s, new_block in zip(segments, breaks):
+        if out:
+            out.append("\n" if new_block else " ")
+        out.append(s)
+    return "".join(out)
+
+
 def parse_page(url: str, status: int, html: str, domain: str, is_home: bool = False) -> tuple[PageData, list[str]]:
     """Extract SEO signals + outgoing same-site links from an HTML document."""
     soup = BeautifulSoup(html, "lxml")
@@ -194,8 +218,21 @@ def parse_page(url: str, status: int, html: str, domain: str, is_home: bool = Fa
     ]
     h1 = next((h["text"] for h in headings if h["level"] == 1), "")
 
-    segments = [re.sub(r"\s+", " ", s) for s in root.stripped_strings]
-    text = " ".join(segments)
+    # Text fragments in document order, each flagged when it starts a new block element.
+    segments: list[str] = []
+    breaks: list[bool] = []
+    last_block = None
+    for node in root.descendants:
+        if type(node) not in (NavigableString, CData):  # skips comments and doctype
+            continue
+        fragment = re.sub(r"\s+", " ", node).strip()
+        if not fragment:
+            continue
+        block = next((p for p in node.parents if p is root or p.name in BLOCK_TAGS), root)
+        segments.append(fragment)
+        breaks.append(block is not last_block)
+        last_block = block
+    text = " ".join(segments)  # word count and change fingerprint use this form
     words = text.split()
 
     imgs = soup.find_all("img")
@@ -223,8 +260,9 @@ def parse_page(url: str, status: int, html: str, domain: str, is_home: bool = Fa
         images=len(imgs),
         images_missing_alt=sum(1 for i in imgs if not (i.get("alt") or "").strip()),
         content_hash=hashlib.sha256(text.encode("utf-8", "ignore")).hexdigest(),
-        text=text[:12000],
+        text=_block_text(segments, breaks)[:12000],
         segments=segments,
+        breaks=breaks,
     )
     return page, links
 
@@ -246,10 +284,20 @@ def strip_boilerplate(pages: list[PageData], min_share: float = 0.6) -> int:
     if not boiler:
         return 0
     for p in pages:
-        kept = [s for s in p.segments if s not in boiler]
+        breaks = p.breaks if len(p.breaks) == len(p.segments) else [False] * len(p.segments)
+        kept: list[str] = []
+        kept_breaks: list[bool] = []
+        removed_before = False
+        for s, new_block in zip(p.segments, breaks):
+            if s in boiler:
+                removed_before = True  # removed text separates its neighbours
+                continue
+            kept.append(s)
+            kept_breaks.append(new_block or removed_before)
+            removed_before = False
         text = " ".join(kept)
-        p.segments = kept
-        p.text = text[:12000]
+        p.segments, p.breaks = kept, kept_breaks
+        p.text = _block_text(kept, kept_breaks)[:12000]
         p.word_count = len(text.split())
         p.headings = [h for h in p.headings if h["text"] not in boiler]
         p.content_hash = hashlib.sha256(text.encode("utf-8", "ignore")).hexdigest()

@@ -127,3 +127,30 @@ def test_full_pipeline_without_ai(monkeypatch):
     assert all(0 <= t["gap_pct"] <= 100 for t in data["content_gaps"])
     ours = [c for c in data["competitors"] if c["is_ours"]]
     assert len(ours) == 1 and ours[0]["domain"] == "us.example"
+
+
+def test_rule_based_keywords_keep_locations_and_grade_demand():
+    def topic(name, ours, pages):
+        return {"topic": name, "gap": ours == 0, "our_pages": ours, "competitor_pages": pages,
+                "competitor_domains": len(pages), "total_competitor_pages": sum(pages.values())}
+
+    topics = [
+        topic("bunkie cabins", 3, {"a.example": 8, "b.example": 4}),  # covered, but competitors do far more
+        topic("building permit", 18, {"a.example": 2, "b.example": 1}),  # we already lead here
+        *(topic(f"small topic {i}", 0, {"a.example": 3}) for i in range(40)),
+    ]
+    locations = [{"place": place, "region": "muskoka", "gap": True, "competitor_dedicated": 2, "competitor_domains": 1}
+                 for place in ("Muskoka", "Huntsville")]
+    ideas = pipeline._heuristic_keywords(0, {"topics": topics, "locations": locations}, "ontario", ["prefab cottages"])
+    by_keyword = {row["keyword"]: row for row in ideas}
+
+    assert len(ideas) <= 45  # the keyword budget, so nothing below is cut off later
+    assert by_keyword["prefab cottages muskoka"]["source"] == "location_gap"
+    assert "prefab cottage ontario" in by_keyword and "bunkie cost ontario" in by_keyword
+    assert by_keyword["bunkie cabins"]["demand_estimate"] == 5
+    assert by_keyword["bunkie cabins"]["rationale"] == "2 competitors feature this on 12 pages; 3 of our pages mention it"
+    assert by_keyword["small topic 0"]["rationale"] == "1 competitor features this on 3 pages; none of our pages features it"
+    assert "building permit" not in by_keyword
+    assert by_keyword["small topic 0"]["demand_estimate"] == 2
+    assert len({row["demand_estimate"] for row in ideas}) >= 3  # no longer one flat estimate
+    assert all(row["intent"] and row["region"] == "ontario" for row in ideas)
