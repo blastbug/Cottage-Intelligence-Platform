@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect } from "react";
 import {
   Bot,
   ChartNoAxesColumnIncreasing,
@@ -63,6 +64,16 @@ function AppShell({ children }: { children: React.ReactNode }) {
   const h = health.data;
   const online = !!h && !health.error;
   const running = !!h?.active_run_id;
+
+  // Tell the visitor log (app/auth/seen) which screen is on show, once per screen change.
+  useEffect(() => {
+    fetch("/auth/seen", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path: pathname }),
+      keepalive: true,
+    }).catch(() => {});
+  }, [pathname]);
 
   const dot = (item: NavItem) => {
     if (item.href === "/analyze") {

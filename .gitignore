@@ -10,3 +10,4 @@ frontend/next-env.d.ts
 frontend/tsconfig.tsbuildinfo
 .tools/
 .env.local
+frontend/data/

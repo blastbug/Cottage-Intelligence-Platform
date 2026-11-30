@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { dashboardPassword, ENTRY_COOKIE, ENTRY_MAX_AGE_SECONDS, isPassword, issue, safeNext, SESSION_COOKIE } from "@/lib/auth";
+import { record, screenName } from "@/lib/visitors";
 
 const WRONG_PASSWORD_DELAY_MS = 800; // slows down guessing
 
@@ -18,10 +19,12 @@ export async function POST(request: Request) {
   if (!password) return seeOther("/");
 
   if (!(await isPassword(submitted, password))) {
+    await record(request.headers, "wrong", "Entered a wrong password", next);
     await new Promise((resolve) => setTimeout(resolve, WRONG_PASSWORD_DELAY_MS));
     return seeOther(`/login?error=1&next=${encodeURIComponent(next)}`);
   }
 
+  await record(request.headers, "signin", `Signed in with the password, going to ${screenName(next)}`, next);
   const response = seeOther(next);
   const cookie = {
     httpOnly: true,

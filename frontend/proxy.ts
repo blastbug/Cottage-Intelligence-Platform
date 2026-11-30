@@ -1,5 +1,6 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { dashboardPassword, ENTRY_COOKIE, isValid, SESSION_COOKIE } from "@/lib/auth";
+import { actionName, record, screenName, type VisitKind } from "@/lib/visitors";
 
 /**
  * Password gate for the whole dashboard, switched on by DASHBOARD_PASSWORD (see lib/auth.ts).
@@ -10,11 +11,16 @@ import { dashboardPassword, ENTRY_COOKIE, isValid, SESSION_COOKIE } from "@/lib/
  * The password is asked on every visit: a page load (opening the link, a new tab, a reload) only gets
  * through once, straight after a correct password. Moving between screens inside the open dashboard is
  * not a page load, so it carries on with the session alone.
+ *
+ * It also keeps the visitor log (lib/visitors.ts): links opened, and changes made through the dashboard.
+ * Sign-ins and the screens viewed are recorded by app/auth/login and app/auth/seen.
  */
-export async function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest, event: NextFetchEvent) {
   const password = dashboardPassword();
   const { pathname, search } = request.nextUrl;
   const to = (path: string) => NextResponse.redirect(new URL(path, request.url));
+  // Written after the response is on its way, so logging never slows a page down.
+  const log = (kind: VisitKind, what: string) => event.waitUntil(record(request.headers, kind, what, pathname + search));
 
   if (!password) return pathname === "/login" ? to("/") : NextResponse.next();
   if (pathname === "/login" || pathname === "/auth/login") return NextResponse.next();
@@ -25,16 +31,25 @@ export async function proxy(request: NextRequest) {
 
   if (!isData && isPageLoad(request)) {
     const justSignedIn = signedIn && (await isValid(password, "entry", request.cookies.get(ENTRY_COOKIE)?.value));
-    if (!justSignedIn) return signIn();
+    if (!justSignedIn) {
+      if (signedIn) log("reopen", `Reloaded or reopened ${screenName(pathname)}: asked for the password again`);
+      else log("open", `Opened the link (${screenName(pathname)}): sign-in screen shown`);
+      return signIn();
+    }
     const response = NextResponse.next();
     response.cookies.delete(ENTRY_COOKIE); // the pass is spent: the next page load asks for the password again
     response.headers.set("Cache-Control", "private, no-store"); // and no browser or CDN may replay this page
     return response;
   }
 
-  if (signedIn) return NextResponse.next();
+  const isChange = !["GET", "HEAD", "OPTIONS"].includes(request.method);
+  if (signedIn) {
+    if (isData && isChange) log("action", actionName(request.method, pathname));
+    return NextResponse.next();
+  }
   // Data requests get a plain 401; anything else is sent to the sign-in screen.
-  if (isData || !["GET", "HEAD"].includes(request.method)) {
+  if (isData || isChange) {
+    if (isChange) log("refused", `Refused, not signed in: ${actionName(request.method, pathname)}`);
     return NextResponse.json({ detail: "Sign in to view this dashboard." }, { status: 401 });
   }
   return signIn();
