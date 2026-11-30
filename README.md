@@ -97,11 +97,11 @@ Copy-Item frontend\.env.example frontend\.env.local    # then set DASHBOARD_PASS
 .\start-frontend.ps1                                   # restart the dashboard
 ```
 
-Every page and every data request then needs the password, and it is asked on every visit: opening the link, opening a new tab or reloading the page all bring up the sign-in screen. Moving between screens after signing in does not ask again. A page left open stops working 12 hours after sign-in, and changing the password ends every open session. `frontend/.env.local` is ignored by git.
+Every page and every data request then needs the password. A visitor signs in once and stays signed in while they use the dashboard, reloads and new tabs included. After 30 minutes without activity (no mouse, keyboard or screen change) the dashboard locks and asks for the password again; set `DASHBOARD_IDLE_MINUTES` in the same file to change the period. Changing the password ends every open session. `frontend/.env.local` is ignored by git.
 
 ### Visitor log
 
-The dashboard records who uses the shared link: the visitor's IP address and country, their browser, the time, and what they did (opened the link, wrong password, signed in, each screen viewed, changes such as starting an analysis). Open it at **http://localhost:3001/visitors**.
+The dashboard records who uses the shared link: the visitor's IP address and country, their browser, the time, and what they did (opened the link, wrong password, signed in, each screen viewed, changes such as starting an analysis, locked for inactivity). Open it at **http://localhost:3001/visitors**.
 
 That page is for the owner only. It opens in a browser on the computer that runs the dashboard, after the usual password; through the public link the address answers "not found", and it has no menu entry. Events are stored as one line each in `frontend/data/visitor-log.jsonl` (ignored by git) and are not sent anywhere.
 
@@ -114,7 +114,8 @@ One run with 3 competitors, 12 SERP checks and 5 AEO questions uses about 17 web
 ```
 frontend/  Next.js App Router — dashboard, analysis form, live run view, report tabs
   proxy.ts           optional password gate in front of every page and the /api/* proxy (lib/auth.ts, app/login)
-  lib/visitors.ts    visitor log: written by proxy.ts, app/auth/login and app/auth/seen, shown by app/visitors (owner only)
+  lib/idle.ts        inactivity lock: renews the session while the visitor is active, locks when they are not
+  lib/visitors.ts    visitor log: written by proxy.ts and the routes under app/auth, shown by app/visitors (owner only)
 backend/
   app/crawler.py     polite async crawler + SEO signal extraction
   app/textmine.py    topic/location/page-type coverage (page templates, brand and model names filtered out), covering-page detection

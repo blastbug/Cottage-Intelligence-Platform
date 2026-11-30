@@ -1,6 +1,6 @@
 // Visitor log: who opened the dashboard, when, and what they did. Server-side only.
 //
-// proxy.ts, app/auth/login and app/auth/seen write one line per event to frontend/data/visitor-log.jsonl
+// proxy.ts and the routes under app/auth (login, seen, lock) write one line per event to frontend/data/visitor-log.jsonl
 // (ignored by git). app/visitors shows it, and only to the owner: a browser on this computer itself.
 // Nothing here is sent anywhere else.
 
@@ -10,7 +10,7 @@ import path from "node:path";
 const LOG_DIR = path.join(process.cwd(), "data");
 const LOG_FILE = path.join(LOG_DIR, "visitor-log.jsonl");
 
-export type VisitKind = "open" | "reopen" | "signin" | "wrong" | "view" | "action" | "refused";
+export type VisitKind = "open" | "signin" | "wrong" | "view" | "action" | "refused" | "lock";
 
 export type Visit = {
   /** When, ISO 8601 UTC. */

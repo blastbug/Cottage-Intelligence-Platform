@@ -2,26 +2,45 @@
 // (do this before sharing a public link); leave it unset for an open dashboard on your own machine.
 // Used by proxy.ts (checks every request) and app/auth/login/route.ts (checks the password).
 //
-// The password is asked on every visit. Signing in hands the browser two cookies:
-//   - a session, which lets the open page move between screens and load its data;
-//   - a one-time entry pass, which lets the single page load that follows the sign-in through.
-// Opening or reloading the dashboard later is a page load without an entry pass, so it goes back to
-// the sign-in screen. Both cookies are time-stamped and signed, so they cannot be forged or kept alive.
+// Signing in hands the browser a session cookie: a time stamp of the visitor's last activity, signed.
+// It stays good while the visitor uses the dashboard (reloads and new tabs included) and is renewed on
+// activity: a page load, a screen change, or mouse and keyboard use (lib/idle.ts). After
+// DASHBOARD_IDLE_MINUTES without any, it is no longer accepted and the dashboard locks. Data the open
+// page fetches by itself in the background does not count as activity.
 
 export const SESSION_COOKIE = "cottage_session";
-export const ENTRY_COOKIE = "cottage_entry";
 
-type Purpose = "session" | "entry";
-
-const MAX_AGE_MS: Record<Purpose, number> = {
-  session: 12 * 60 * 60 * 1000, // a page left open stops working 12 hours after signing in
-  entry: 60 * 1000, // time allowed between a correct password and the page load that follows it
-};
-export const ENTRY_MAX_AGE_SECONDS = MAX_AGE_MS.entry / 1000;
+const DEFAULT_IDLE_MINUTES = 30;
 const CLOCK_SLACK_MS = 5000;
 
 export function dashboardPassword(): string {
   return (process.env.DASHBOARD_PASSWORD ?? "").trim();
+}
+
+/** How long the dashboard stays open without activity, in seconds. DASHBOARD_IDLE_MINUTES, default 30. */
+export function idleSeconds(): number {
+  const minutes = Number(process.env.DASHBOARD_IDLE_MINUTES);
+  const valid = Number.isFinite(minutes) && minutes > 0 ? Math.min(minutes, 24 * 60) : DEFAULT_IDLE_MINUTES;
+  return Math.max(15, Math.round(valid * 60));
+}
+
+/** "30 minutes", "1 hour", "45 seconds": the idle limit in words, for the sign-in screen and the visitor log. */
+export function idleText(): string {
+  const seconds = idleSeconds();
+  const [n, unit] = seconds < 60 ? [seconds, "second"] : seconds % 3600 === 0 ? [seconds / 3600, "hour"] : [Math.round(seconds / 60), "minute"];
+  return `${n} ${unit}${n === 1 ? "" : "s"}`;
+}
+
+/** Options for the session cookie. The browser drops it at the same moment the server stops accepting it. */
+export function sessionCookie(headers: Headers) {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    path: "/",
+    // The public link is HTTPS (the tunnel says so in this header); plain localhost is not.
+    secure: headers.get("x-forwarded-proto") === "https",
+    maxAge: idleSeconds(),
+  };
 }
 
 const encoder = new TextEncoder();
@@ -45,7 +64,7 @@ export async function isPassword(submitted: string, password: string): Promise<b
 async function sign(password: string, message: string): Promise<string> {
   const key = await crypto.subtle.importKey(
     "raw",
-    encoder.encode(`cottage-dashboard:v2:${password}`),
+    encoder.encode(`cottage-dashboard:v3:${password}`),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
@@ -53,20 +72,20 @@ async function sign(password: string, message: string): Promise<string> {
   return hex(await crypto.subtle.sign("HMAC", key, encoder.encode(message)));
 }
 
-/** A cookie value for now: "<time>.<signature>". It carries nothing about the password itself. */
-export async function issue(password: string, purpose: Purpose): Promise<string> {
+/** A session cookie value stamped now: "<time>.<signature>". It carries nothing about the password itself. */
+export async function issue(password: string): Promise<string> {
   const stamp = Date.now().toString(36);
-  return `${stamp}.${await sign(password, `${purpose}:${stamp}`)}`;
+  return `${stamp}.${await sign(password, `session:${stamp}`)}`;
 }
 
-/** True when the cookie value was issued by this server, for this purpose, and is not too old. */
-export async function isValid(password: string, purpose: Purpose, value: string | undefined): Promise<boolean> {
+/** True when the cookie value was issued by this server and the last activity is within the idle limit. */
+export async function isValid(password: string, value: string | undefined): Promise<boolean> {
   const [stamp, signature, ...rest] = (value ?? "").split(".");
   if (!stamp || !signature || rest.length || !/^[0-9a-z]{1,12}$/.test(stamp)) return false;
-  if (!sameText(signature, await sign(password, `${purpose}:${stamp}`))) return false;
+  if (!sameText(signature, await sign(password, `session:${stamp}`))) return false;
   const age = Date.now() - parseInt(stamp, 36);
   // A few seconds of slack below zero: the computer's clock may be nudged back just after a sign-in.
-  return age > -CLOCK_SLACK_MS && age < MAX_AGE_MS[purpose];
+  return age > -CLOCK_SLACK_MS && age < idleSeconds() * 1000;
 }
 
 /** Where to go after signing in: a page of this dashboard only, never an address on another site. */

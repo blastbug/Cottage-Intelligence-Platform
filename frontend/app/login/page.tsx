@@ -4,7 +4,7 @@ import { LockKeyhole } from "lucide-react";
 import heroImg from "@/assets/hero-cottage.png";
 import { Logo } from "@/components/scene";
 import { Button, Input } from "@/components/ui";
-import { safeNext } from "@/lib/auth";
+import { idleText, safeNext } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: "Sign in — My Own Cottage",
@@ -22,6 +22,7 @@ export default async function LoginPage({
   const params = await searchParams;
   const next = safeNext(first(params.next));
   const failed = first(params.error) !== undefined;
+  const locked = first(params.locked) !== undefined && !failed;
 
   return (
     <div className="relative flex min-h-[calc(100vh/var(--app-zoom))] items-center justify-center overflow-hidden px-5 py-10">
@@ -53,9 +54,11 @@ export default async function LoginPage({
           </div>
         </div>
 
-        <h1 className="mt-7 text-[26px] leading-tight font-bold tracking-[-0.01em] text-white">Private preview</h1>
+        <h1 className="mt-7 text-[26px] leading-tight font-bold tracking-[-0.01em] text-white">{locked ? "Dashboard locked" : "Private preview"}</h1>
         <p className="mt-2 text-[14.5px] leading-relaxed text-[#dbe4ec]">
-          This dashboard is shared by invitation. Enter the access password to open it.
+          {locked
+            ? `It locks after ${idleText()} without activity. Enter the access password to carry on where you were.`
+            : "This dashboard is shared by invitation. Enter the access password to open it."}
         </p>
 
         <form method="post" action="/auth/login" className="mt-6">

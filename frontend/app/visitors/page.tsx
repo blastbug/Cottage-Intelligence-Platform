@@ -14,7 +14,7 @@ const SHOWN = 500;
 
 const KIND: Record<VisitKind, { label: string; tone: "neutral" | "good" | "warning" | "critical" | "info" }> = {
   open: { label: "Opened link", tone: "info" },
-  reopen: { label: "Reopened", tone: "info" },
+  lock: { label: "Locked", tone: "neutral" },
   signin: { label: "Signed in", tone: "good" },
   wrong: { label: "Wrong password", tone: "critical" },
   view: { label: "Viewed", tone: "neutral" },

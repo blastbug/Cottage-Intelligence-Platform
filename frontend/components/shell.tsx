@@ -23,6 +23,7 @@ import {
 import sidebarImg from "@/assets/sidebar-forest.png";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
+import { useIdleLock } from "@/lib/idle";
 import { Logo } from "./scene";
 import { cn, Status } from "./ui";
 
@@ -64,6 +65,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
   const h = health.data;
   const online = !!h && !health.error;
   const running = !!h?.active_run_id;
+  useIdleLock();
 
   // Tell the visitor log (app/auth/seen) which screen is on show, once per screen change.
   useEffect(() => {
